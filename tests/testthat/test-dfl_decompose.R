@@ -61,6 +61,40 @@ test_that("dfl_decompose() does not return fitted models if required", {
   testthat::expect_error(decompose_results, NA)
 })
 
+test_that("dfl_decompose() gives the same results with weights that sum to one", {
+  set.seed(1)
+  data_sample <- men8305[sample(1:nrow(men8305), size = 1000), ]
+  decompose_quantiles <- function(weights) {
+    data_sample$new_weights <- weights
+    results <- dfl_decompose(log(wage) ~ union + education,
+      data = data_sample,
+      weights = new_weights,
+      group = year,
+      statistics = c("quantiles", "variance"),
+      probs = c(0.1, 0.5, 0.9)
+    )
+    rbind(
+      as.matrix(results$decomposition_quantiles[, 2:4]),
+      as.matrix(results$decomposition_other_statistics[, 2:4])
+    )
+  }
+  weights <- data_sample$weights / mean(data_sample$weights)
+  expected <- decompose_quantiles(weights)
+
+  # shares whose sum is one rounding error below or above one
+  shares <- weights / sum(weights)
+  while (sum(shares) > 1) shares <- shares * (1 - .Machine$double.eps)
+  testthat::expect_equal(decompose_quantiles(shares), expected)
+  while (sum(shares) <= 1) shares <- shares * (1 + .Machine$double.eps)
+  testthat::expect_equal(sum(shares), 1)
+  testthat::expect_equal(decompose_quantiles(shares), expected)
+
+  # weights that sum to one within the larger group
+  shares <- weights / max(tapply(weights, as.character(data_sample$year), sum))
+  testthat::expect_gt(sum(shares), 1.5)
+  testthat::expect_equal(decompose_quantiles(shares), expected)
+})
+
 test_that("bootstrapping dfl_decompose() does not throw an error", {
   flf_model <- log(wage) ~ union + experience + education
 
