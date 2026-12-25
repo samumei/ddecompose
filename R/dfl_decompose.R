@@ -421,9 +421,6 @@ dfl_decompose <- function(formula,
   if (is.null(weights)) {
     weights <- rep(1, length(dep_var))
   }
-  if (sum(weights) <= 1) {
-    weights <- weights * length(weights)
-  }
 
   ## Get group variable and reference level
   group_variable_name <- as.character(data_arguments[["group"]])
@@ -433,6 +430,13 @@ dfl_decompose <- function(formula,
   check_group_variable <- is.numeric(group_variable) & length(unique(group_variable)) == 2 | is.factor(group_variable) & length(unique(group_variable)) == 2
   if (!check_group_variable) {
     stop("Group variable must either be a binary numeric variable or a binary factor variable.")
+  }
+
+  ## Rescale weights that are normalized to one, either overall or within groups.
+  ## Hmisc::wtd.quantile() and Hmisc::wtd.var() read the sum of the weights as
+  ## the number of observations. A sum of one is only exact up to rounding.
+  if (min(tapply(weights, group_variable, sum)) <= 1 + sqrt(.Machine$double.eps)) {
+    weights <- weights / mean(weights)
   }
 
   if (is.numeric(group_variable)) {
